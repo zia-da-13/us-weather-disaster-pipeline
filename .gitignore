@@ -7,3 +7,6 @@ __pycache__/
 # Generated data files
 data/raw/
 data/processed/
+
+# Generated pipeline logs
+logs/
