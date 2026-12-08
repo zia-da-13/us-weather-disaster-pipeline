@@ -1,4 +1,3 @@
-
 # U.S. Weather & Disaster Intelligence Pipeline
 
 ## Project Overview
@@ -25,7 +24,7 @@ PostgreSQL database using automated ETL pipelines.
 
 - Python
 - REST APIs
-- PostgreSQL 18.4
+- PostgreSQL (verified command-line client version 18.4)
 - SQL
 - PowerShell
 - Windows Task Scheduler
@@ -189,6 +188,7 @@ is preserved.
 | Start When Available | Enabled |
 | Battery Operation | Allowed |
 | Privileges | Limited |
+| Wake To Run | Disabled |
 
 The computer must be awake and the Windows user must be logged
 in for normal scheduled execution.
@@ -387,8 +387,33 @@ An earlier execution log dated December 4, 2026, ended without
 a final completion summary. The exact cause was not established.
 Subsequent successful executions were verified.
 
-Automatic time-triggered execution and fresh scheduled task
-registration remain pending verification.
+### Scheduled Task Configuration and Registration Testing
+
+The production scheduled task was inspected and verified against
+the intended configuration.
+
+| Validation | Result |
+|---|---|
+| Python executable, pipeline arguments, and working directory | Passed |
+| Four enabled daily triggers | Passed |
+| Restart policy and execution time limit | Passed |
+| Multiple-instance protection and Start When Available | Passed |
+| Battery operation | Passed |
+| Interactive user and limited privileges | Passed |
+| Isolated fresh task registration | Passed |
+| Temporary task cleanup | Passed |
+| Production task enabled after cleanup | Passed |
+
+Fresh registration was tested using equivalent PowerShell registration
+logic with a separate disabled temporary task. The temporary task was
+successfully registered and removed without changing the production
+task. The original scheduling script's fresh-registration branch was
+not directly executed.
+
+Formal automatic time-triggered execution verification is deferred.
+Successful scheduled task execution and correct trigger configuration
+have been verified, but the automatic trigger itself has not yet been
+confirmed through operational event history.
 
 The consolidated database validation was completed successfully
 on December 7, 2026. Additional validation following a confirmed
@@ -411,9 +436,12 @@ automatic time-triggered execution remains pending.
 - [x] Consolidated database validation script
 - [x] Consolidated database validation execution
 - [x] Historical baseline comparison
-- [ ] Fresh scheduled task registration testing
-- [ ] Automatic scheduled execution verification
-- [ ] Database validation after confirmed automatic execution
+- [x] Registered task action, triggers, reliability, and user configuration verification
+- [x] Isolated fresh scheduled task registration testing (equivalent logic)
+- [x] Temporary task cleanup and production task preservation
+- [ ] Direct fresh registration through the original scheduling script (deferred)
+- [ ] Automatic scheduled execution verification (deferred)
+- [ ] Database validation after confirmed automatic execution (deferred)
 - [ ] Power BI dashboard development
 
 ## Future Enhancements
