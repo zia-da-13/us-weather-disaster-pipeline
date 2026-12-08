@@ -25,7 +25,7 @@ PostgreSQL database using automated ETL pipelines.
 
 - Python
 - REST APIs
-- PostgreSQL
+- PostgreSQL 18.4
 - SQL
 - PowerShell
 - Windows Task Scheduler
@@ -45,6 +45,7 @@ PostgreSQL database using automated ETL pipelines.
 
 ## Pipeline Architecture
 
+```text
 Public Data Sources
         |
         v
@@ -60,7 +61,11 @@ Data Loading
 PostgreSQL Database
         |
         v
+Data Quality Validation
+        |
+        v
 Power BI Analytics (Planned)
+```
 
 ## Project Structure
 
@@ -77,6 +82,7 @@ us-weather-disaster-pipeline/
 |   |-- earthquakes.sql
 |   |-- fema_disasters.sql
 |   |-- noaa_storms.sql
+|   |-- validate_all_datasets.sql
 |   |-- validate_noaa_storms.sql
 |   `-- weather_forecasts.sql
 |
@@ -218,10 +224,64 @@ The pipeline orchestrator provides execution logging to monitor:
 - Skipped scripts.
 - Total execution duration.
 
+Windows Task Scheduler operational event history is enabled
+to support verification of automatic time-triggered execution.
+
 ## Data Quality and Validation
 
-Database validation includes record counts and duplicate checks
-across all four data sources.
+Database validation is performed across all four data sources
+using SQL validation scripts.
+
+### Validation Scripts
+
+| Script | Purpose |
+|---|---|
+| validate_noaa_storms.sql | Detailed NOAA storm event validation |
+| validate_all_datasets.sql | Consolidated validation across all four datasets |
+
+The consolidated validation script performs:
+
+- Individual dataset record counts.
+- Total database record counts.
+- Duplicate key detection.
+- Missing primary and business key detection.
+- Earthquake data quality validation.
+- NOAA storm event data quality validation.
+- FEMA disaster data quality validation.
+- Weather forecast data quality validation.
+- Historical baseline comparison.
+- Overall database growth calculation.
+
+The consolidated script uses a read-only transaction with
+repeatable read isolation to provide a consistent database
+snapshot without modifying stored records.
+
+### Execute Consolidated Database Validation
+
+Verify the PostgreSQL command-line client:
+
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" --version
+```
+
+Execute the validation script from the project root:
+
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" `
+    -h 127.0.0.1 `
+    -p 5432 `
+    -U postgres `
+    -d weather_disaster_db `
+    -W `
+    -v ON_ERROR_STOP=1 `
+    -P pager=off `
+    -f ".\sql\validate_all_datasets.sql"
+```
+
+Adjust the PostgreSQL installation path and connection settings
+if using a different local environment.
+
+Enter the database password when prompted.
 
 ### Verified Database Baseline
 
@@ -238,7 +298,62 @@ Validation date: November 29, 2026.
 These counts represent a historical validation baseline and may
 change as new data is collected.
 
+### Latest Database Validation
+
+Validation date: December 7, 2026.
+
+| Data Source | Baseline Records | Current Records | Record Change |
+|---|---:|---:|---:|
+| USGS Earthquakes | 698 | 1,712 | +1,014 |
+| NOAA Storm Events | 63,151 | 63,151 | 0 |
+| FEMA Disasters | 1,054 | 1,143 | +89 |
+| Weather Forecasts | 37 | 56 | +19 |
+| Total | 64,940 | 66,062 | +1,122 |
+
+### Database Growth Summary
+
+| Metric | Result |
+|---|---:|
+| Baseline Records | 64,940 |
+| Current Records | 66,062 |
+| Additional Records | 1,122 |
+| Database Growth | 1.73% |
+| Duplicate Key Groups | 0 |
+| Missing Key Records | 0 |
+| Detected Data Quality Issues | 0 |
+
+### Data Quality Validation Results
+
+| Validation Check | Detected Issues | Status |
+|---|---:|---|
+| Duplicate Key Groups | 0 | Passed |
+| Missing Key Records | 0 | Passed |
+| Missing Earthquake Event Times | 0 | Passed |
+| Missing Earthquake Magnitudes | 0 | Passed |
+| Invalid Earthquake Coordinates | 0 | Passed |
+| Missing Earthquake Coordinates | 0 | Passed |
+| Missing NOAA Timestamps | 0 | Passed |
+| Invalid NOAA Date Ranges | 0 | Passed |
+| Negative Damage Records | 0 | Passed |
+| Negative Casualty Records | 0 | Passed |
+| Missing FEMA Declaration Dates | 0 | Passed |
+| Invalid FEMA Incident Date Ranges | 0 | Passed |
+| Missing FEMA Incident Types | 0 | Passed |
+| Missing Weather Temperatures | 0 | Passed |
+| Invalid Precipitation Values | 0 | Passed |
+| Missing Weather End Times | 0 | Passed |
+| Invalid Forecast Date Ranges | 0 | Passed |
+
+All consolidated validation checks passed successfully.
+
+These results confirm that the tested database integrity
+conditions were satisfied at the time of validation.
+
+Record counts may change during subsequent pipeline executions.
+
 ## Pipeline Execution Validation
+
+### Initial Manual Scheduled Task Execution
 
 The manual scheduled task execution on November 29, 2026,
 produced the following results:
@@ -252,8 +367,32 @@ produced the following results:
 | Execution Duration | 16.00 seconds |
 | Exit Code | 0 |
 
+### Latest Verified Successful Pipeline Execution
+
+Execution date: December 7, 2026.
+
+| Metric | Result |
+|---|---|
+| Pipelines Completed | 4 of 4 |
+| Scripts Completed | 12 of 12 |
+| Failed Scripts | 0 |
+| Skipped Scripts | 0 |
+| Execution Duration | 32.66 seconds |
+| Scheduled Task Last Result | 0 |
+
+The execution log confirms successful completion of all four
+ETL pipelines and all twelve scripts.
+
+An earlier execution log dated December 4, 2026, ended without
+a final completion summary. The exact cause was not established.
+Subsequent successful executions were verified.
+
 Automatic time-triggered execution and fresh scheduled task
 registration remain pending verification.
+
+The consolidated database validation was completed successfully
+on December 7, 2026. Additional validation following a confirmed
+automatic time-triggered execution remains pending.
 
 ## Project Status
 
@@ -268,9 +407,13 @@ registration remain pending verification.
 - [x] Windows Task Scheduler configuration
 - [x] Manual scheduled task execution
 - [x] PowerShell scheduling script
+- [x] Windows Task Scheduler operational history enabled
+- [x] Consolidated database validation script
+- [x] Consolidated database validation execution
+- [x] Historical baseline comparison
 - [ ] Fresh scheduled task registration testing
 - [ ] Automatic scheduled execution verification
-- [ ] Post-automation database validation
+- [ ] Database validation after confirmed automatic execution
 - [ ] Power BI dashboard development
 
 ## Future Enhancements
