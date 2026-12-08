@@ -1,4 +1,4 @@
-# U.S. Weather & Disaster Intelligence Pipeline
+﻿# U.S. Weather & Disaster Intelligence Pipeline
 
 ## Project Overview
 
@@ -23,6 +23,7 @@ PostgreSQL database using automated ETL pipelines.
 ## Technologies
 
 - Python
+- Ruff (Python linting and formatting)
 - REST APIs
 - PostgreSQL (verified command-line client version 18.4)
 - SQL
@@ -106,6 +107,8 @@ us-weather-disaster-pipeline/
 |
 |-- .gitignore
 |-- README.md
+|-- pyproject.toml
+|-- requirements-dev.txt
 |-- requirements.txt
 `-- run_pipeline.py
 ```
@@ -134,6 +137,93 @@ Configure the PostgreSQL database and required connection
 settings before executing the pipeline.
 
 Database credentials must not be committed to GitHub.
+
+## Python Code Quality and Development Dependencies
+
+Ruff is used to maintain consistent Python code quality,
+import organization, and formatting across the project.
+
+### Install Development Dependencies
+
+```powershell
+python -m pip install -r requirements-dev.txt
+```
+
+The development requirements file includes the existing
+production dependencies and Ruff version 0.17.6.
+
+Production dependencies remain separately maintained in
+requirements.txt.
+
+### Ruff Configuration
+
+Ruff is configured through pyproject.toml.
+
+| Setting | Value |
+|---|---|
+| Ruff Version | 0.17.6 |
+| Maximum Line Length | 88 |
+| Indentation Width | 4 spaces |
+| Quote Style | Double |
+| Linting Rules | E, F, W, I |
+| Excluded Directories | .venv, data, logs |
+
+### Check Python Code Quality
+
+```powershell
+python -m ruff check .
+```
+
+### Apply Safe Linting Corrections
+
+```powershell
+python -m ruff check . --fix
+```
+
+### Check Python Formatting
+
+```powershell
+python -m ruff format --check .
+```
+
+### Apply Python Formatting
+
+```powershell
+python -m ruff format .
+```
+
+### Validate Python Syntax
+
+```powershell
+python -m compileall -f run_pipeline.py src
+```
+
+### Verify Dependency Compatibility
+
+```powershell
+python -m pip check
+```
+
+### Verified Code Quality Results
+
+Validation date: December 7, 2026.
+
+| Validation | Result |
+|---|---|
+| Initial Linting Issues | 6 |
+| Automatically Corrected Issues | 6 |
+| Remaining Linting Issues | 0 |
+| Files Checked for Formatting | 14 |
+| Files Reformatted | 13 |
+| Files Already Formatted After Corrections | 14 |
+| Python Scripts Compiled | 13 |
+| Python Compilation Errors | 0 |
+| Dependency Conflicts | 0 |
+| Git Whitespace Validation | Passed |
+
+All configured linting, formatting, compilation, and
+dependency compatibility checks passed successfully.
+
 
 ## Manual Pipeline Execution
 
@@ -304,20 +394,20 @@ Validation date: December 7, 2026.
 
 | Data Source | Baseline Records | Current Records | Record Change |
 |---|---:|---:|---:|
-| USGS Earthquakes | 698 | 1,712 | +1,014 |
+| USGS Earthquakes | 698 | 1,720 | +1,022 |
 | NOAA Storm Events | 63,151 | 63,151 | 0 |
 | FEMA Disasters | 1,054 | 1,143 | +89 |
-| Weather Forecasts | 37 | 56 | +19 |
-| Total | 64,940 | 66,062 | +1,122 |
+| Weather Forecasts | 37 | 57 | +20 |
+| Total | 64,940 | 66,071 | +1,131 |
 
 ### Database Growth Summary
 
 | Metric | Result |
 |---|---:|
 | Baseline Records | 64,940 |
-| Current Records | 66,062 |
-| Additional Records | 1,122 |
-| Database Growth | 1.73% |
+| Current Records | 66,071 |
+| Additional Records | 1,131 |
+| Database Growth | 1.74% |
 | Duplicate Key Groups | 0 |
 | Missing Key Records | 0 |
 | Detected Data Quality Issues | 0 |
@@ -419,6 +509,39 @@ The consolidated database validation was completed successfully
 on December 7, 2026. Additional validation following a confirmed
 automatic time-triggered execution remains pending.
 
+### Post-Ruff Pipeline Execution Validation
+
+Following Python linting and formatting corrections,
+the complete ETL pipeline was manually executed on
+December 7, 2026.
+
+| Metric | Result |
+|---|---|
+| Execution Status | Success |
+| Pipelines Completed | 4 of 4 |
+| Scripts Completed | 12 of 12 |
+| Failed Scripts | 0 |
+| Skipped Scripts | 0 |
+| Records Processed | 64,410 |
+| Execution Duration | 16.06 seconds |
+| Total Database Records | 66,071 |
+| Duplicate Key Groups | 0 |
+| Missing Key Records | 0 |
+| Dataset-Specific Quality Checks Passed | 15 of 15 |
+| Detected Data Quality Issues | 0 |
+| SQL Transaction | Committed |
+
+The successful manual execution and subsequent database
+validation confirm that the tested pipeline functionality
+remained operational after the Ruff corrections.
+
+Processed records include existing records that may have
+been updated and do not represent only newly inserted records.
+
+This manual execution does not independently confirm
+automatic time-triggered execution.
+
+
 ## Project Status
 
 - [x] Data source integration
@@ -442,6 +565,14 @@ automatic time-triggered execution remains pending.
 - [ ] Direct fresh registration through the original scheduling script (deferred)
 - [ ] Automatic scheduled execution verification (deferred)
 - [ ] Database validation after confirmed automatic execution (deferred)
+- [x] Ruff installation and configuration
+- [x] Python linting validation
+- [x] Python formatting standardization
+- [x] Python syntax compilation
+- [x] Development dependency management
+- [x] Dependency compatibility validation
+- [x] Post-Ruff complete ETL execution
+- [x] Post-Ruff PostgreSQL data quality validation
 - [ ] Power BI dashboard development
 
 ## Future Enhancements

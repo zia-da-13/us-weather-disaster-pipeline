@@ -1,4 +1,3 @@
-
 import json
 import os
 import sys
@@ -16,18 +15,13 @@ def get_latest_fema_file():
     project_root = get_project_root()
     processed_directory = project_root / "data" / "processed" / "fema"
 
-    fema_files = list(
-        processed_directory.glob("fema_disasters_clean_*.json")
-    )
+    fema_files = list(processed_directory.glob("fema_disasters_clean_*.json"))
 
     if not fema_files:
         print("No transformed FEMA files found.")
         return None
 
-    latest_file = max(
-        fema_files,
-        key=lambda file: file.stat().st_mtime
-    )
+    latest_file = max(fema_files, key=lambda file: file.stat().st_mtime)
 
     print(f"Latest FEMA file: {latest_file}")
 
@@ -129,36 +123,23 @@ def main():
             print("No valid FEMA records to load.")
             sys.exit(1)
 
-        unique_fields = (
-            "disaster_number",
-            "state",
-            "place_code"
-        )
+        unique_fields = ("disaster_number", "state", "place_code")
 
         for record in fema_records:
-
             if not isinstance(record, dict):
                 print("Invalid FEMA record format.")
                 sys.exit(1)
 
             for field in unique_fields:
-
                 value = record.get(field)
 
-                if value is None or (
-                    isinstance(value, str)
-                    and not value.strip()
-                ):
+                if value is None or (isinstance(value, str) and not value.strip()):
                     print(
-                        f"FEMA loading stopped: "
-                        f"missing unique key value for {field}."
+                        f"FEMA loading stopped: missing unique key value for {field}."
                     )
                     sys.exit(1)
 
-        print(
-            "FEMA composite key validation "
-            "completed successfully."
-        )
+        print("FEMA composite key validation completed successfully.")
 
         load_fema_to_database(fema_records)
 
@@ -171,7 +152,7 @@ def main():
         TypeError,
         AttributeError,
         KeyError,
-        OverflowError
+        OverflowError,
     ) as error:
         print(f"FEMA loading failed: {error}")
         sys.exit(1)

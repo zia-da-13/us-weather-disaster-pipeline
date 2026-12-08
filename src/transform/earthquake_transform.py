@@ -1,4 +1,3 @@
-
 import json
 import sys
 from datetime import datetime, timezone
@@ -12,25 +11,15 @@ def get_latest_earthquake_file():
 
     project_root = Path(__file__).resolve().parents[2]
 
-    raw_directory = (
-        project_root
-        / "data"
-        / "raw"
-        / "earthquakes"
-    )
+    raw_directory = project_root / "data" / "raw" / "earthquakes"
 
-    earthquake_files = list(
-        raw_directory.glob("earthquakes_*.json")
-    )
+    earthquake_files = list(raw_directory.glob("earthquakes_*.json"))
 
     if not earthquake_files:
         print("No raw earthquake files found.")
         return None
 
-    latest_file = max(
-        earthquake_files,
-        key=lambda file: file.stat().st_mtime
-    )
+    latest_file = max(earthquake_files, key=lambda file: file.stat().st_mtime)
 
     print(f"Latest earthquake file: {latest_file}")
 
@@ -43,11 +32,7 @@ def load_earthquake_data(file_path):
     """
 
     try:
-        with open(
-            file_path,
-            "r",
-            encoding="utf-8"
-        ) as file:
+        with open(file_path, "r", encoding="utf-8") as file:
             earthquake_data = json.load(file)
 
         print("Raw earthquake data loaded successfully.")
@@ -73,7 +58,6 @@ def transform_earthquake_data(earthquake_data):
     features = earthquake_data.get("features", [])
 
     for feature in features:
-
         properties = feature.get("properties") or {}
         geometry = feature.get("geometry") or {}
         coordinates = geometry.get("coordinates") or []
@@ -93,8 +77,7 @@ def transform_earthquake_data(earthquake_data):
 
         if earthquake_time is not None:
             formatted_time = datetime.fromtimestamp(
-                earthquake_time / 1000,
-                tz=timezone.utc
+                earthquake_time / 1000, tz=timezone.utc
             ).isoformat()
 
         record = {
@@ -109,22 +92,17 @@ def transform_earthquake_data(earthquake_data):
             "significance": properties.get("sig"),
             "status": properties.get("status"),
             "event_type": properties.get("type"),
-            "detail_url": properties.get("url")
+            "detail_url": properties.get("url"),
         }
 
         transformed_records.append(record)
 
-    print(
-        f"Transformed {len(transformed_records)} "
-        f"earthquake records."
-    )
+    print(f"Transformed {len(transformed_records)} earthquake records.")
 
     return transformed_records
 
 
-def save_transformed_earthquake_data(
-    transformed_records
-):
+def save_transformed_earthquake_data(transformed_records):
     """
     Save transformed earthquake records
     as a JSON file.
@@ -136,51 +114,24 @@ def save_transformed_earthquake_data(
 
     project_root = Path(__file__).resolve().parents[2]
 
-    output_directory = (
-        project_root
-        / "data"
-        / "processed"
-        / "earthquakes"
-    )
+    output_directory = project_root / "data" / "processed" / "earthquakes"
 
-    timestamp = datetime.now(
-        timezone.utc
-    ).strftime("%Y%m%d_%H%M%S")
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
 
-    output_file = (
-        output_directory
-        / f"earthquakes_clean_{timestamp}.json"
-    )
+    output_file = output_directory / f"earthquakes_clean_{timestamp}.json"
 
     try:
-        output_directory.mkdir(
-            parents=True,
-            exist_ok=True
-        )
+        output_directory.mkdir(parents=True, exist_ok=True)
 
-        with open(
-            output_file,
-            "w",
-            encoding="utf-8"
-        ) as file:
-            json.dump(
-                transformed_records,
-                file,
-                indent=4
-            )
+        with open(output_file, "w", encoding="utf-8") as file:
+            json.dump(transformed_records, file, indent=4)
 
-        print(
-            f"Transformed earthquake data saved to: "
-            f"{output_file}"
-        )
+        print(f"Transformed earthquake data saved to: {output_file}")
 
         return output_file
 
     except OSError as error:
-        print(
-            f"Error saving transformed earthquake data: "
-            f"{error}"
-        )
+        print(f"Error saving transformed earthquake data: {error}")
 
         return None
 
@@ -197,41 +148,27 @@ def main():
             print("Earthquake transformation failed.")
             sys.exit(1)
 
-        earthquake_data = load_earthquake_data(
-            latest_file
-        )
+        earthquake_data = load_earthquake_data(latest_file)
 
         if earthquake_data is None:
             print("Earthquake data loading failed.")
             sys.exit(1)
 
-        transformed_records = transform_earthquake_data(
-            earthquake_data
-        )
+        transformed_records = transform_earthquake_data(earthquake_data)
 
         if not transformed_records:
             print("No earthquake records transformed.")
             sys.exit(1)
 
-        output_file = save_transformed_earthquake_data(
-            transformed_records
-        )
+        output_file = save_transformed_earthquake_data(transformed_records)
 
         if output_file is None:
             print("Earthquake data saving failed.")
             sys.exit(1)
 
-        print(
-            "Earthquake transformation completed successfully."
-        )
+        print("Earthquake transformation completed successfully.")
 
-    except (
-        OSError,
-        ValueError,
-        TypeError,
-        AttributeError,
-        OverflowError
-    ) as error:
+    except (OSError, ValueError, TypeError, AttributeError, OverflowError) as error:
         print(f"Earthquake transformation failed: {error}")
         sys.exit(1)
 

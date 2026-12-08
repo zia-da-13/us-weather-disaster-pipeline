@@ -1,4 +1,3 @@
-
 import csv
 import json
 import sys
@@ -13,25 +12,15 @@ def get_latest_noaa_file():
 
     project_root = Path(__file__).resolve().parents[2]
 
-    raw_directory = (
-        project_root
-        / "data"
-        / "raw"
-        / "noaa_storms"
-    )
+    raw_directory = project_root / "data" / "raw" / "noaa_storms"
 
-    noaa_files = list(
-        raw_directory.glob("noaa_storms_*.csv")
-    )
+    noaa_files = list(raw_directory.glob("noaa_storms_*.csv"))
 
     if not noaa_files:
         print("No raw NOAA Storm Events CSV files found.")
         return None
 
-    latest_file = max(
-        noaa_files,
-        key=lambda file: file.stat().st_mtime
-    )
+    latest_file = max(noaa_files, key=lambda file: file.stat().st_mtime)
 
     print(f"Latest NOAA file: {latest_file}")
 
@@ -54,36 +43,23 @@ def load_noaa_data(file_path):
         "EVENT_TYPE",
         "BEGIN_DATE_TIME",
         "END_DATE_TIME",
-        "CZ_TIMEZONE"
+        "CZ_TIMEZONE",
     }
 
     try:
-        with open(
-            file_path,
-            "r",
-            encoding="utf-8",
-            newline=""
-        ) as file:
-
+        with open(file_path, "r", encoding="utf-8", newline="") as file:
             reader = csv.DictReader(file, strict=True)
 
-            missing_columns = required_columns - set(
-                reader.fieldnames or []
-            )
+            missing_columns = required_columns - set(reader.fieldnames or [])
 
             if missing_columns:
-                print(
-                    f"Missing required NOAA columns: "
-                    f"{sorted(missing_columns)}"
-                )
+                print(f"Missing required NOAA columns: {sorted(missing_columns)}")
                 return []
 
             for row in reader:
                 records.append(row)
 
-        print(
-            f"Loaded {len(records)} NOAA storm records."
-        )
+        print(f"Loaded {len(records)} NOAA storm records.")
 
         return records
 
@@ -168,17 +144,10 @@ def transform_noaa_data(noaa_records):
     transformed_records = []
 
     for storm in noaa_records:
-
         record = {
-            "episode_id": convert_to_integer(
-                storm.get("EPISODE_ID")
-            ),
-            "event_id": convert_to_integer(
-                storm.get("EVENT_ID")
-            ),
-            "year": convert_to_integer(
-                storm.get("YEAR")
-            ),
+            "episode_id": convert_to_integer(storm.get("EPISODE_ID")),
+            "event_id": convert_to_integer(storm.get("EVENT_ID")),
+            "year": convert_to_integer(storm.get("YEAR")),
             "month": storm.get("MONTH_NAME"),
             "state": storm.get("STATE"),
             "state_fips": storm.get("STATE_FIPS"),
@@ -187,85 +156,40 @@ def transform_noaa_data(noaa_records):
             "county_zone_fips": storm.get("CZ_FIPS"),
             "county_zone_name": storm.get("CZ_NAME"),
             "weather_forecast_office": storm.get("WFO"),
-            "begin_date_time": storm.get(
-                "BEGIN_DATE_TIME"
-            ),
-            "end_date_time": storm.get(
-                "END_DATE_TIME"
-            ),
+            "begin_date_time": storm.get("BEGIN_DATE_TIME"),
+            "end_date_time": storm.get("END_DATE_TIME"),
             "timezone": storm.get("CZ_TIMEZONE"),
-            "injuries_direct": convert_to_integer(
-                storm.get("INJURIES_DIRECT")
-            ),
-            "injuries_indirect": convert_to_integer(
-                storm.get("INJURIES_INDIRECT")
-            ),
-            "deaths_direct": convert_to_integer(
-                storm.get("DEATHS_DIRECT")
-            ),
-            "deaths_indirect": convert_to_integer(
-                storm.get("DEATHS_INDIRECT")
-            ),
-            "property_damage_usd": convert_damage_value(
-                storm.get("DAMAGE_PROPERTY")
-            ),
-            "crop_damage_usd": convert_damage_value(
-                storm.get("DAMAGE_CROPS")
-            ),
+            "injuries_direct": convert_to_integer(storm.get("INJURIES_DIRECT")),
+            "injuries_indirect": convert_to_integer(storm.get("INJURIES_INDIRECT")),
+            "deaths_direct": convert_to_integer(storm.get("DEATHS_DIRECT")),
+            "deaths_indirect": convert_to_integer(storm.get("DEATHS_INDIRECT")),
+            "property_damage_usd": convert_damage_value(storm.get("DAMAGE_PROPERTY")),
+            "crop_damage_usd": convert_damage_value(storm.get("DAMAGE_CROPS")),
             "source": storm.get("SOURCE"),
-            "magnitude": convert_to_float(
-                storm.get("MAGNITUDE")
-            ),
-            "magnitude_type": storm.get(
-                "MAGNITUDE_TYPE"
-            ),
+            "magnitude": convert_to_float(storm.get("MAGNITUDE")),
+            "magnitude_type": storm.get("MAGNITUDE_TYPE"),
             "flood_cause": storm.get("FLOOD_CAUSE"),
             "tornado_scale": storm.get("TOR_F_SCALE"),
-            "tornado_length": convert_to_float(
-                storm.get("TOR_LENGTH")
-            ),
-            "tornado_width": convert_to_float(
-                storm.get("TOR_WIDTH")
-            ),
-            "begin_location": storm.get(
-                "BEGIN_LOCATION"
-            ),
-            "end_location": storm.get(
-                "END_LOCATION"
-            ),
-            "begin_latitude": convert_to_float(
-                storm.get("BEGIN_LAT")
-            ),
-            "begin_longitude": convert_to_float(
-                storm.get("BEGIN_LON")
-            ),
-            "end_latitude": convert_to_float(
-                storm.get("END_LAT")
-            ),
-            "end_longitude": convert_to_float(
-                storm.get("END_LON")
-            ),
-            "episode_narrative": storm.get(
-                "EPISODE_NARRATIVE"
-            ),
-            "event_narrative": storm.get(
-                "EVENT_NARRATIVE"
-            )
+            "tornado_length": convert_to_float(storm.get("TOR_LENGTH")),
+            "tornado_width": convert_to_float(storm.get("TOR_WIDTH")),
+            "begin_location": storm.get("BEGIN_LOCATION"),
+            "end_location": storm.get("END_LOCATION"),
+            "begin_latitude": convert_to_float(storm.get("BEGIN_LAT")),
+            "begin_longitude": convert_to_float(storm.get("BEGIN_LON")),
+            "end_latitude": convert_to_float(storm.get("END_LAT")),
+            "end_longitude": convert_to_float(storm.get("END_LON")),
+            "episode_narrative": storm.get("EPISODE_NARRATIVE"),
+            "event_narrative": storm.get("EVENT_NARRATIVE"),
         }
 
         transformed_records.append(record)
 
-    print(
-        f"Transformed {len(transformed_records)} "
-        f"NOAA storm records."
-    )
+    print(f"Transformed {len(transformed_records)} NOAA storm records.")
 
     return transformed_records
 
 
-def save_transformed_noaa_data(
-    transformed_records
-):
+def save_transformed_noaa_data(transformed_records):
     """
     Save transformed NOAA Storm Events data
     as a timestamped JSON file.
@@ -277,57 +201,28 @@ def save_transformed_noaa_data(
 
     project_root = Path(__file__).resolve().parents[2]
 
-    output_directory = (
-        project_root
-        / "data"
-        / "processed"
-        / "noaa_storms"
-    )
+    output_directory = project_root / "data" / "processed" / "noaa_storms"
 
-    timestamp = datetime.now(
-        timezone.utc
-    ).strftime("%Y%m%d_%H%M%S")
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
 
-    output_file = (
-        output_directory
-        / f"noaa_storms_clean_{timestamp}.json"
-    )
+    output_file = output_directory / f"noaa_storms_clean_{timestamp}.json"
 
     temporary_file = output_file.with_suffix(".json.tmp")
 
     try:
-        output_directory.mkdir(
-            parents=True,
-            exist_ok=True
-        )
+        output_directory.mkdir(parents=True, exist_ok=True)
 
-        with open(
-            temporary_file,
-            "w",
-            encoding="utf-8"
-        ) as file:
-
-            json.dump(
-                transformed_records,
-                file,
-                indent=4,
-                ensure_ascii=False
-            )
+        with open(temporary_file, "w", encoding="utf-8") as file:
+            json.dump(transformed_records, file, indent=4, ensure_ascii=False)
 
         temporary_file.replace(output_file)
 
-        print(
-            f"Transformed NOAA storm data saved to: "
-            f"{output_file}"
-        )
+        print(f"Transformed NOAA storm data saved to: {output_file}")
 
         return output_file
 
     except (OSError, ValueError, TypeError) as error:
-        print(
-            f"Error saving transformed NOAA data: "
-            f"{error}"
-        )
+        print(f"Error saving transformed NOAA data: {error}")
 
         temporary_file.unlink(missing_ok=True)
 
@@ -346,33 +241,25 @@ def main():
             print("NOAA transformation failed.")
             sys.exit(1)
 
-        noaa_records = load_noaa_data(
-            latest_file
-        )
+        noaa_records = load_noaa_data(latest_file)
 
         if not noaa_records:
             print("NOAA data loading failed or dataset is empty.")
             sys.exit(1)
 
-        transformed_records = transform_noaa_data(
-            noaa_records
-        )
+        transformed_records = transform_noaa_data(noaa_records)
 
         if not transformed_records:
             print("No NOAA storm records transformed.")
             sys.exit(1)
 
-        output_file = save_transformed_noaa_data(
-            transformed_records
-        )
+        output_file = save_transformed_noaa_data(transformed_records)
 
         if output_file is None:
             print("NOAA data saving failed.")
             sys.exit(1)
 
-        print(
-            "NOAA Storm Events transformation completed successfully."
-        )
+        print("NOAA Storm Events transformation completed successfully.")
 
     except (
         OSError,
@@ -380,7 +267,7 @@ def main():
         TypeError,
         AttributeError,
         OverflowError,
-        csv.Error
+        csv.Error,
     ) as error:
         print(f"NOAA transformation failed: {error}")
         sys.exit(1)

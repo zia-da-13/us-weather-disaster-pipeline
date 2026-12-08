@@ -1,4 +1,3 @@
-
 import json
 import os
 import sys
@@ -16,18 +15,13 @@ def get_latest_earthquake_file():
     project_root = get_project_root()
     processed_directory = project_root / "data" / "processed" / "earthquakes"
 
-    earthquake_files = list(
-        processed_directory.glob("earthquakes_clean_*.json")
-    )
+    earthquake_files = list(processed_directory.glob("earthquakes_clean_*.json"))
 
     if not earthquake_files:
         print("No transformed earthquake files found.")
         return None
 
-    latest_file = max(
-        earthquake_files,
-        key=lambda file: file.stat().st_mtime
-    )
+    latest_file = max(earthquake_files, key=lambda file: file.stat().st_mtime)
 
     print(f"Latest earthquake file: {latest_file}")
     return latest_file
@@ -131,12 +125,7 @@ def main():
 
         print("Earthquake loading completed successfully.")
 
-    except (
-        psycopg.Error,
-        OSError,
-        ValueError,
-        TypeError
-    ) as error:
+    except (psycopg.Error, OSError, ValueError, TypeError) as error:
         print(f"Earthquake loading failed: {error}")
         sys.exit(1)
 

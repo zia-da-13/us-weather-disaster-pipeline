@@ -5,7 +5,6 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-
 PROJECT_ROOT = Path(__file__).resolve().parent
 LOG_DIRECTORY = PROJECT_ROOT / "logs"
 
@@ -13,23 +12,23 @@ PIPELINES = {
     "USGS Earthquakes": [
         "src/extract/earthquake_api.py",
         "src/transform/earthquake_transform.py",
-        "src/load/earthquake_load.py"
+        "src/load/earthquake_load.py",
     ],
     "NOAA Storm Events": [
         "src/extract/noaa_storm_extract.py",
         "src/transform/noaa_storm_transform.py",
-        "src/load/noaa_storms_load.py"
+        "src/load/noaa_storms_load.py",
     ],
     "FEMA Disasters": [
         "src/extract/fema_api.py",
         "src/transform/fema_transform.py",
-        "src/load/fema_load.py"
+        "src/load/fema_load.py",
     ],
     "NWS Weather Forecasts": [
         "src/extract/weather_api.py",
         "src/transform/weather_transform.py",
-        "src/load/weather_load.py"
-    ]
+        "src/load/weather_load.py",
+    ],
 }
 
 
@@ -48,9 +47,9 @@ def setup_logging():
         datefmt="%Y-%m-%d %H:%M:%S",
         handlers=[
             logging.FileHandler(log_file, encoding="utf-8"),
-            logging.StreamHandler(sys.stdout)
+            logging.StreamHandler(sys.stdout),
         ],
-        force=True
+        force=True,
     )
 
     return log_file
@@ -71,7 +70,7 @@ def run_script(script_path):
             text=True,
             encoding="utf-8",
             errors="replace",
-            check=True
+            check=True,
         )
 
         if result.stdout:
@@ -85,7 +84,6 @@ def run_script(script_path):
         logging.info(f"Script completed successfully: {script_path}")
 
     except subprocess.CalledProcessError as error:
-
         if error.stdout:
             for line in error.stdout.splitlines():
                 logging.info(line)
@@ -99,19 +97,15 @@ def run_script(script_path):
         raise
 
     except OSError as error:
-
         logging.error(f"Unable to execute script: {script_path}")
         logging.error(str(error))
 
         raise
 
     finally:
-
         script_duration = time.perf_counter() - script_start_time
 
-        logging.info(
-            f"Script execution duration: {script_duration:.2f} seconds"
-        )
+        logging.info(f"Script execution duration: {script_duration:.2f} seconds")
 
 
 def main():
@@ -121,9 +115,7 @@ def main():
 
     total_pipelines = len(PIPELINES)
 
-    total_scripts = sum(
-        len(scripts) for scripts in PIPELINES.values()
-    )
+    total_scripts = sum(len(scripts) for scripts in PIPELINES.values())
 
     successful_pipelines = 0
     successful_scripts = 0
@@ -142,7 +134,6 @@ def main():
         logging.info(f"Log file: {log_file}")
 
         for pipeline_name, scripts in PIPELINES.items():
-
             pipeline_start_time = time.perf_counter()
 
             logging.info(f"Starting pipeline: {pipeline_name}")
@@ -150,14 +141,12 @@ def main():
 
             try:
                 for script in scripts:
-
                     try:
                         run_script(script)
 
                         successful_scripts += 1
 
                     except (subprocess.CalledProcessError, OSError):
-
                         failed_scripts += 1
 
                         raise
@@ -167,7 +156,6 @@ def main():
                 logging.info(f"Finished running: {pipeline_name}")
 
             except (subprocess.CalledProcessError, OSError):
-
                 failed_pipelines += 1
 
                 logging.error(f"Pipeline failed: {pipeline_name}")
@@ -175,10 +163,7 @@ def main():
                 raise
 
             finally:
-
-                pipeline_duration = (
-                    time.perf_counter() - pipeline_start_time
-                )
+                pipeline_duration = time.perf_counter() - pipeline_start_time
 
                 logging.info(
                     f"{pipeline_name} execution duration: "
@@ -192,20 +177,14 @@ def main():
         logging.info("=" * 60)
 
     except (subprocess.CalledProcessError, OSError) as error:
-
         logging.error(f"Pipeline execution failed: {error}")
 
     finally:
-
         total_duration = time.perf_counter() - total_start_time
 
-        skipped_pipelines = (
-            total_pipelines - successful_pipelines - failed_pipelines
-        )
+        skipped_pipelines = total_pipelines - successful_pipelines - failed_pipelines
 
-        skipped_scripts = (
-            total_scripts - successful_scripts - failed_scripts
-        )
+        skipped_scripts = total_scripts - successful_scripts - failed_scripts
 
         logging.info("=" * 60)
         logging.info("PIPELINE EXECUTION SUMMARY")
@@ -227,9 +206,7 @@ def main():
 
         logging.info("-" * 60)
 
-        logging.info(
-            f"Total execution duration: {total_duration:.2f} seconds"
-        )
+        logging.info(f"Total execution duration: {total_duration:.2f} seconds")
 
         if log_file is not None:
             logging.info(f"Log file: {log_file}")

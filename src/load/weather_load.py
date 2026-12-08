@@ -1,4 +1,3 @@
-
 import json
 import os
 import sys
@@ -19,22 +18,15 @@ def get_latest_weather_file():
 
     project_root = get_project_root()
 
-    processed_directory = (
-        project_root / "data" / "processed" / "weather"
-    )
+    processed_directory = project_root / "data" / "processed" / "weather"
 
-    weather_files = list(
-        processed_directory.glob("weather_clean_*.json")
-    )
+    weather_files = list(processed_directory.glob("weather_clean_*.json"))
 
     if not weather_files:
         print("No transformed weather files found.")
         return None
 
-    latest_file = max(
-        weather_files,
-        key=lambda file: file.stat().st_mtime
-    )
+    latest_file = max(weather_files, key=lambda file: file.stat().st_mtime)
 
     print(f"Latest weather file: {latest_file}")
 
@@ -44,12 +36,7 @@ def get_latest_weather_file():
 def load_weather_data(file_path):
     """Read transformed weather records from a JSON file."""
 
-    with open(
-        file_path,
-        "r",
-        encoding="utf-8"
-    ) as file:
-
+    with open(file_path, "r", encoding="utf-8") as file:
         weather_records = json.load(file)
 
     if not isinstance(weather_records, list):
@@ -75,7 +62,7 @@ def load_weather_to_database(weather_records):
         "port": os.getenv("DB_PORT"),
         "dbname": os.getenv("DB_NAME"),
         "user": os.getenv("DB_USER"),
-        "password": os.getenv("DB_PASSWORD")
+        "password": os.getenv("DB_PASSWORD"),
     }
 
     insert_query = """
@@ -122,18 +109,10 @@ def load_weather_to_database(weather_records):
     """
 
     with psycopg.connect(**connection_settings) as connection:
-
         with connection.cursor() as cursor:
+            cursor.executemany(insert_query, weather_records)
 
-            cursor.executemany(
-                insert_query,
-                weather_records
-            )
-
-    print(
-        f"Successfully processed {len(weather_records)} "
-        "weather records."
-    )
+    print(f"Successfully processed {len(weather_records)} weather records.")
 
 
 def main():
@@ -149,21 +128,15 @@ def main():
         weather_records = load_weather_data(latest_file)
 
         for record in weather_records:
-
             if not isinstance(record, dict):
                 raise ValueError("Invalid weather record structure.")
 
             start_time = record.get("start_time")
 
             if not isinstance(start_time, str) or not start_time.strip():
-                raise ValueError(
-                    "Weather record is missing start_time."
-                )
+                raise ValueError("Weather record is missing start_time.")
 
-        print(
-            "Weather composite key validation "
-            "completed successfully."
-        )
+        print("Weather composite key validation completed successfully.")
 
         load_weather_to_database(weather_records)
 
@@ -176,9 +149,8 @@ def main():
         TypeError,
         KeyError,
         AttributeError,
-        OverflowError
+        OverflowError,
     ) as error:
-
         print(f"Weather loading failed: {error}")
 
         sys.exit(1)

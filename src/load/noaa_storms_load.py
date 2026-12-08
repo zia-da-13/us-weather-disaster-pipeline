@@ -1,4 +1,3 @@
-
 import json
 import os
 import re
@@ -15,9 +14,7 @@ def get_project_root():
 
 
 def get_latest_noaa_file():
-    processed_directory = (
-        get_project_root() / "data" / "processed" / "noaa_storms"
-    )
+    processed_directory = get_project_root() / "data" / "processed" / "noaa_storms"
 
     noaa_files = list(processed_directory.glob("noaa_storms_clean_*.json"))
 
@@ -52,22 +49,15 @@ def convert_datetime(value, timezone_code):
 
     # Guam Standard Time is UTC+10.
     if timezone_code == "GST10":
-        return parsed_date.replace(
-            tzinfo=timezone(timedelta(hours=10))
-        )
+        return parsed_date.replace(tzinfo=timezone(timedelta(hours=10)))
 
     # Handle NOAA timezone codes such as EST-5 and CST-6.
-    match = re.fullmatch(
-        r"[A-Z]+([+-]\d{1,2})",
-        timezone_code
-    )
+    match = re.fullmatch(r"[A-Z]+([+-]\d{1,2})", timezone_code)
 
     if match:
         hours = int(match.group(1))
 
-        return parsed_date.replace(
-            tzinfo=timezone(timedelta(hours=hours))
-        )
+        return parsed_date.replace(tzinfo=timezone(timedelta(hours=hours)))
 
     # Leave unknown timezones as NULL instead of guessing.
     return None
@@ -145,17 +135,12 @@ def load_noaa_to_database(records):
 
     column_names = ", ".join(columns)
 
-    placeholders = ", ".join(
-        f"%({column})s" for column in columns
-    )
+    placeholders = ", ".join(f"%({column})s" for column in columns)
 
-    update_columns = [
-        column for column in columns if column != "event_id"
-    ]
+    update_columns = [column for column in columns if column != "event_id"]
 
     update_clause = ", ".join(
-        f"{column} = EXCLUDED.{column}"
-        for column in update_columns
+        f"{column} = EXCLUDED.{column}" for column in update_columns
     )
 
     insert_query = f"""
@@ -170,7 +155,7 @@ def load_noaa_to_database(records):
     with psycopg.connect(**connection_settings) as connection:
         with connection.cursor() as cursor:
             for start in range(0, len(records), batch_size):
-                batch = records[start:start + batch_size]
+                batch = records[start : start + batch_size]
 
                 cursor.executemany(insert_query, batch)
 
@@ -209,10 +194,7 @@ def main():
                 print("Invalid NOAA record format.")
                 sys.exit(1)
 
-            if (
-                type(record.get("event_id")) is not int
-                or record["event_id"] <= 0
-            ):
+            if type(record.get("event_id")) is not int or record["event_id"] <= 0:
                 print("Invalid or missing NOAA event ID.")
                 sys.exit(1)
 
@@ -230,7 +212,7 @@ def main():
         ValueError,
         TypeError,
         AttributeError,
-        OverflowError
+        OverflowError,
     ) as error:
         print(f"NOAA loading failed: {error}")
         sys.exit(1)

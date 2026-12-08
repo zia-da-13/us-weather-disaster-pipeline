@@ -1,4 +1,3 @@
-
 import json
 import sys
 from datetime import datetime
@@ -6,10 +5,8 @@ from pathlib import Path
 
 import requests
 
-
 USGS_EARTHQUAKE_URL = (
-    "https://earthquake.usgs.gov/earthquakes/feed/v1.0/"
-    "summary/all_day.geojson"
+    "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson"
 )
 
 
@@ -21,10 +18,7 @@ def extract_earthquake_data():
     print("Requesting earthquake data from USGS...")
 
     try:
-        response = requests.get(
-            USGS_EARTHQUAKE_URL,
-            timeout=30
-        )
+        response = requests.get(USGS_EARTHQUAKE_URL, timeout=30)
 
         response.raise_for_status()
 
@@ -46,35 +40,16 @@ def save_raw_earthquake_data(earthquake_data):
 
     project_root = Path(__file__).resolve().parents[2]
 
-    output_directory = (
-        project_root
-        / "data"
-        / "raw"
-        / "earthquakes"
-    )
+    output_directory = project_root / "data" / "raw" / "earthquakes"
 
-    output_directory.mkdir(
-        parents=True,
-        exist_ok=True
-    )
+    output_directory.mkdir(parents=True, exist_ok=True)
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
-    output_file = (
-        output_directory
-        / f"earthquakes_{timestamp}.json"
-    )
+    output_file = output_directory / f"earthquakes_{timestamp}.json"
 
-    with open(
-        output_file,
-        "w",
-        encoding="utf-8"
-    ) as file:
-        json.dump(
-            earthquake_data,
-            file,
-            indent=4
-        )
+    with open(output_file, "w", encoding="utf-8") as file:
+        json.dump(earthquake_data, file, indent=4)
 
     print(f"Raw earthquake data saved to: {output_file}")
 
@@ -94,10 +69,7 @@ def main():
         print("No earthquake records retrieved.")
         sys.exit(1)
 
-    print(
-        f"Number of earthquakes retrieved: "
-        f"{len(earthquake_records)}"
-    )
+    print(f"Number of earthquakes retrieved: {len(earthquake_records)}")
 
     try:
         save_raw_earthquake_data(earthquake_data)

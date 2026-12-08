@@ -1,4 +1,3 @@
-
 import json
 import sys
 from datetime import datetime, timezone
@@ -17,10 +16,7 @@ def get_latest_weather_file():
         print("No raw weather files found.")
         return None
 
-    latest_file = max(
-        weather_files,
-        key=lambda file: file.stat().st_mtime
-    )
+    latest_file = max(weather_files, key=lambda file: file.stat().st_mtime)
 
     print(f"Latest weather file: {latest_file}")
 
@@ -46,7 +42,6 @@ def transform_weather_data(weather_data):
     transformed_records = []
 
     for period in periods:
-
         if not isinstance(period, dict):
             raise ValueError("Invalid weather forecast record.")
 
@@ -55,9 +50,7 @@ def transform_weather_data(weather_data):
         if not isinstance(start_time, str) or not start_time.strip():
             raise ValueError("Weather record is missing start_time.")
 
-        precipitation = (
-            period.get("probabilityOfPrecipitation") or {}
-        )
+        precipitation = period.get("probabilityOfPrecipitation") or {}
 
         if not isinstance(precipitation, dict):
             raise ValueError("Invalid precipitation data.")
@@ -73,14 +66,12 @@ def transform_weather_data(weather_data):
             "wind_speed": period.get("windSpeed"),
             "wind_direction": period.get("windDirection"),
             "short_forecast": period.get("shortForecast"),
-            "detailed_forecast": period.get("detailedForecast")
+            "detailed_forecast": period.get("detailedForecast"),
         }
 
         transformed_records.append(record)
 
-    print(
-        f"Transformed {len(transformed_records)} weather records."
-    )
+    print(f"Transformed {len(transformed_records)} weather records.")
 
     return transformed_records
 
@@ -94,42 +85,23 @@ def save_transformed_weather_data(records):
 
     project_root = Path(__file__).resolve().parents[2]
 
-    output_directory = (
-        project_root / "data" / "processed" / "weather"
-    )
+    output_directory = project_root / "data" / "processed" / "weather"
 
-    output_directory.mkdir(
-        parents=True,
-        exist_ok=True
-    )
+    output_directory.mkdir(parents=True, exist_ok=True)
 
-    timestamp = datetime.now(timezone.utc).strftime(
-        "%Y%m%d_%H%M%S"
-    )
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
 
-    output_file = (
-        output_directory / f"weather_clean_{timestamp}.json"
-    )
+    output_file = output_directory / f"weather_clean_{timestamp}.json"
 
     temporary_file = output_file.with_suffix(".json.tmp")
 
     try:
-        with open(
-            temporary_file,
-            "w",
-            encoding="utf-8"
-        ) as file:
-
-            json.dump(
-                records,
-                file,
-                indent=4
-            )
+        with open(temporary_file, "w", encoding="utf-8") as file:
+            json.dump(records, file, indent=4)
 
         temporary_file.replace(output_file)
 
     except (OSError, ValueError, TypeError):
-
         temporary_file.unlink(missing_ok=True)
 
         raise
@@ -149,12 +121,7 @@ def main():
             print("Weather transformation failed: no raw file.")
             sys.exit(1)
 
-        with open(
-            latest_file,
-            "r",
-            encoding="utf-8"
-        ) as file:
-
+        with open(latest_file, "r", encoding="utf-8") as file:
             weather_data = json.load(file)
 
         print("Raw weather data loaded successfully.")
@@ -173,14 +140,7 @@ def main():
 
         print("Weather transformation completed successfully.")
 
-    except (
-        OSError,
-        ValueError,
-        TypeError,
-        KeyError,
-        AttributeError
-    ) as error:
-
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
         print(f"Weather transformation failed: {error}")
         sys.exit(1)
 
