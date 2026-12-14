@@ -40,6 +40,8 @@ st.divider()
 
 st.header("Database Overview")
 
+st.button("Refresh Database Statistics")
+
 try:
     record_counts = get_record_counts()
 
@@ -48,12 +50,7 @@ try:
     disaster_count = int(record_counts["fema_disasters"])
     weather_count = int(record_counts["weather_forecasts"])
 
-    total_records = (
-        earthquake_count
-        + storm_count
-        + disaster_count
-        + weather_count
-    )
+    total_records = earthquake_count + storm_count + disaster_count + weather_count
 
     column1, column2, column3, column4 = st.columns(4)
 
@@ -68,9 +65,6 @@ try:
 
 except psycopg.Error:
     st.error("Unable to retrieve data from PostgreSQL.")
-
-if st.button("Refresh Database Statistics"):
-    st.rerun()
 
 st.divider()
 
