@@ -1,4 +1,6 @@
+import psycopg
 import streamlit as st
+from database import execute_query
 
 st.set_page_config(
     page_title="U.S. Weather & Disaster Intelligence",
@@ -6,7 +8,22 @@ st.set_page_config(
     layout="wide",
 )
 
-st.title("U.S. Weather & Disaster Intelligence Platform")
+
+def get_record_counts():
+    query = """
+        SELECT
+            (SELECT COUNT(*) FROM earthquakes) AS earthquakes,
+            (SELECT COUNT(*) FROM noaa_storms) AS noaa_storms,
+            (SELECT COUNT(*) FROM fema_disasters) AS fema_disasters,
+            (SELECT COUNT(*) FROM weather_forecasts) AS weather_forecasts;
+    """
+
+    records = execute_query(query)
+
+    return records.iloc[0]
+
+
+st.title("🌎 U.S. Weather & Disaster Intelligence Platform")
 
 st.markdown(
     """
@@ -14,6 +31,46 @@ st.markdown(
     weather conditions, natural disasters, and severe weather events.
     """
 )
+
+st.sidebar.title("Intelligence Platform")
+st.sidebar.write("U.S. Weather & Disaster Analytics")
+st.sidebar.caption("Version 0.2.0")
+
+st.divider()
+
+st.header("Database Overview")
+
+try:
+    record_counts = get_record_counts()
+
+    earthquake_count = int(record_counts["earthquakes"])
+    storm_count = int(record_counts["noaa_storms"])
+    disaster_count = int(record_counts["fema_disasters"])
+    weather_count = int(record_counts["weather_forecasts"])
+
+    total_records = (
+        earthquake_count
+        + storm_count
+        + disaster_count
+        + weather_count
+    )
+
+    column1, column2, column3, column4 = st.columns(4)
+
+    column1.metric("🌎 Earthquakes", f"{earthquake_count:,}")
+    column2.metric("⛈️ Storm Events", f"{storm_count:,}")
+    column3.metric("🚨 Disaster Records", f"{disaster_count:,}")
+    column4.metric("🌤️ Forecast Records", f"{weather_count:,}")
+
+    st.metric("Total Database Records", f"{total_records:,}")
+
+    st.success("PostgreSQL database connected successfully.")
+
+except psycopg.Error:
+    st.error("Unable to retrieve data from PostgreSQL.")
+
+if st.button("Refresh Database Statistics"):
+    st.rerun()
 
 st.divider()
 
@@ -52,8 +109,4 @@ st.markdown(
     """
 )
 
-st.info("Initial Streamlit application setup completed.")
-
-st.sidebar.title("Intelligence Platform")
-st.sidebar.write("U.S. Weather & Disaster Analytics")
-st.sidebar.caption("Version 0.1.0")
+st.caption("U.S. Weather & Disaster Intelligence Platform")
