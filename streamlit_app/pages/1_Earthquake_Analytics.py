@@ -210,4 +210,106 @@ else:
 
 st.divider()
 
+st.header("Earthquake Depth Analysis")
+
+st.write(
+    "Explore earthquake depth distribution and the "
+    "relationship between earthquake magnitude and depth."
+)
+
+depth_data = earthquake_data.dropna(
+    subset=["depth_km"],
+).copy()
+
+if depth_data.empty:
+    st.warning("No valid earthquake depth values are available.")
+
+else:
+    depth_chart = px.histogram(
+        depth_data,
+        x="depth_km",
+        nbins=30,
+        title="Distribution of Earthquake Depths",
+        labels={
+            "depth_km": "Earthquake Depth (km)",
+        },
+        color_discrete_sequence=["#7C3AED"],
+    )
+
+    depth_chart.update_layout(
+        xaxis_title="Earthquake Depth (km)",
+        yaxis_title="Number of Earthquakes",
+        bargap=0.05,
+        showlegend=False,
+        height=450,
+    )
+
+    st.plotly_chart(
+        depth_chart,
+        width="stretch",
+    )
+
+    st.caption(f"Earthquakes with valid depth values: {len(depth_data):,}")
+
+st.subheader("Magnitude vs. Depth")
+
+magnitude_depth_data = earthquake_data.dropna(
+    subset=["magnitude", "depth_km"],
+).copy()
+
+if magnitude_depth_data.empty:
+    st.warning("No earthquake records contain both valid magnitude and depth values.")
+
+else:
+    magnitude_depth_chart = px.scatter(
+        magnitude_depth_data,
+        x="magnitude",
+        y="depth_km",
+        color="magnitude",
+        hover_name="location",
+        hover_data={
+            "earthquake_id": True,
+            "magnitude": ":.2f",
+            "depth_km": ":.2f",
+            "event_time": True,
+        },
+        title="Relationship Between Earthquake Magnitude and Depth",
+        labels={
+            "magnitude": "Earthquake Magnitude",
+            "depth_km": "Earthquake Depth (km)",
+            "earthquake_id": "Earthquake ID",
+            "event_time": "Event Time (UTC)",
+        },
+        color_continuous_scale="Viridis",
+    )
+
+    magnitude_depth_chart.update_layout(
+        xaxis_title="Earthquake Magnitude",
+        yaxis_title="Earthquake Depth (km)",
+        height=500,
+    )
+
+    magnitude_depth_chart.update_yaxes(
+        autorange="reversed",
+    )
+
+    magnitude_depth_chart.update_traces(
+        marker={
+            "size": 7,
+            "opacity": 0.7,
+        },
+    )
+
+    st.plotly_chart(
+        magnitude_depth_chart,
+        width="stretch",
+    )
+
+    st.caption(
+        f"Earthquakes with valid magnitude and depth values: "
+        f"{len(magnitude_depth_data):,}"
+    )
+
+st.divider()
+
 st.caption("Data source: United States Geological Survey (USGS)")
