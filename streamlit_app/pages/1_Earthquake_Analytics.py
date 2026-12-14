@@ -68,6 +68,12 @@ earthquake_data["depth_km"] = pd.to_numeric(
     errors="coerce",
 )
 
+earthquake_data["event_time"] = pd.to_datetime(
+    earthquake_data["event_time"],
+    errors="coerce",
+    utc=True,
+)
+
 total_earthquakes = len(earthquake_data)
 average_magnitude = earthquake_data["magnitude"].mean()
 maximum_magnitude = earthquake_data["magnitude"].max()
@@ -140,6 +146,67 @@ else:
     )
 
     st.caption(f"Earthquakes with valid magnitude values: {len(magnitude_data):,}")
+
+st.divider()
+
+st.header("Earthquake Activity Over Time")
+
+st.write("Explore daily earthquake activity based on recorded event timestamps.")
+
+activity_data = earthquake_data.dropna(
+    subset=["event_time"],
+).copy()
+
+if activity_data.empty:
+    st.warning("No valid earthquake timestamps are available.")
+
+else:
+    activity_data["event_date"] = activity_data["event_time"].dt.floor("D")
+
+    daily_activity = (
+        activity_data.groupby("event_date")
+        .size()
+        .reset_index(name="earthquake_count")
+        .sort_values("event_date")
+    )
+
+    activity_chart = px.line(
+        daily_activity,
+        x="event_date",
+        y="earthquake_count",
+        title="Daily Recorded Earthquake Activity",
+        markers=True,
+        labels={
+            "event_date": "Date (UTC)",
+            "earthquake_count": "Number of Earthquakes",
+        },
+        color_discrete_sequence=["#059669"],
+    )
+
+    activity_chart.update_layout(
+        xaxis_title="Date (UTC)",
+        yaxis_title="Number of Earthquakes",
+        showlegend=False,
+        height=450,
+        hovermode="x unified",
+    )
+
+    activity_chart.update_traces(
+        connectgaps=False,
+    )
+
+    st.plotly_chart(
+        activity_chart,
+        width="stretch",
+    )
+
+    st.caption(f"Earthquakes with valid timestamps: {len(activity_data):,}")
+
+    st.caption(
+        "Counts represent stored earthquake records. "
+        "Dates without records do not necessarily indicate "
+        "zero earthquake activity."
+    )
 
 st.divider()
 
