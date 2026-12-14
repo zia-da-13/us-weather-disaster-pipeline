@@ -1,4 +1,7 @@
+import pandas as pd
+import psycopg
 import streamlit as st
+from database import execute_query
 
 st.set_page_config(
     page_title="Earthquake Analytics",
@@ -6,25 +9,97 @@ st.set_page_config(
     layout="wide",
 )
 
+
+def get_earthquake_records():
+    query = """
+        SELECT *
+        FROM public.earthquakes
+        ORDER BY event_time DESC NULLS LAST;
+    """
+
+    return execute_query(query)
+
+
+def format_metric(value):
+    if pd.isna(value):
+        return "N/A"
+
+    return f"{value:.2f}"
+
+
 st.title("🌎 Earthquake Analytics")
 
-st.write("USGS earthquake monitoring and analysis.")
+st.write(
+    "Global earthquake monitoring and analysis using "
+    "United States Geological Survey data."
+)
+
+st.button("Refresh Earthquake Data")
 
 st.divider()
 
-st.header("Earthquake Intelligence")
+try:
+    earthquake_records = get_earthquake_records()
 
-st.markdown(
-    """
-    This dashboard will provide:
+except psycopg.Error:
+    st.error("Unable to retrieve earthquake data from PostgreSQL.")
+    st.stop()
 
-    - Total earthquake records
-    - Earthquake magnitude analysis
-    - Earthquake depth analysis
-    - Geographic distribution
-    - Earthquake activity trends
-    - Interactive maps and filters
-    """
+if earthquake_records.empty:
+    st.warning("No USGS event records are available.")
+    st.stop()
+
+earthquake_data = earthquake_records[
+    earthquake_records["event_type"] == "earthquake"
+].copy()
+
+if earthquake_data.empty:
+    st.warning("No records classified as earthquakes are available.")
+    st.stop()
+
+earthquake_data["magnitude"] = pd.to_numeric(
+    earthquake_data["magnitude"],
+    errors="coerce",
 )
 
-st.info("Earthquake analytics dashboard is under development.")
+earthquake_data["depth_km"] = pd.to_numeric(
+    earthquake_data["depth_km"],
+    errors="coerce",
+)
+
+total_earthquakes = len(earthquake_data)
+average_magnitude = earthquake_data["magnitude"].mean()
+maximum_magnitude = earthquake_data["magnitude"].max()
+average_depth = earthquake_data["depth_km"].mean()
+
+st.header("Earthquake Overview")
+
+column1, column2, column3, column4 = st.columns(4)
+
+column1.metric(
+    "Total Earthquakes",
+    f"{total_earthquakes:,}",
+)
+
+column2.metric(
+    "Average Magnitude",
+    format_metric(average_magnitude),
+)
+
+column3.metric(
+    "Maximum Magnitude",
+    format_metric(maximum_magnitude),
+)
+
+column4.metric(
+    "Average Depth (km)",
+    format_metric(average_depth),
+)
+
+st.caption(f"Total USGS event records: {len(earthquake_records):,}")
+
+st.success("Earthquake data retrieved successfully from PostgreSQL.")
+
+st.divider()
+
+st.caption("Data source: United States Geological Survey (USGS)")
