@@ -1,4 +1,5 @@
 import pandas as pd
+import plotly.express as px
 import psycopg
 import streamlit as st
 from database import execute_query
@@ -99,6 +100,46 @@ column4.metric(
 st.caption(f"Total USGS event records: {len(earthquake_records):,}")
 
 st.success("Earthquake data retrieved successfully from PostgreSQL.")
+
+st.divider()
+
+st.header("Earthquake Magnitude Distribution")
+
+st.write("Explore the frequency and distribution of recorded earthquake magnitudes.")
+
+magnitude_data = earthquake_data.dropna(
+    subset=["magnitude"],
+)
+
+if magnitude_data.empty:
+    st.warning("No valid earthquake magnitude values are available.")
+
+else:
+    magnitude_chart = px.histogram(
+        magnitude_data,
+        x="magnitude",
+        nbins=30,
+        title="Distribution of Earthquake Magnitudes",
+        labels={
+            "magnitude": "Earthquake Magnitude",
+        },
+        color_discrete_sequence=["#2563EB"],
+    )
+
+    magnitude_chart.update_layout(
+        xaxis_title="Earthquake Magnitude",
+        yaxis_title="Number of Earthquakes",
+        bargap=0.05,
+        showlegend=False,
+        height=450,
+    )
+
+    st.plotly_chart(
+        magnitude_chart,
+        width="stretch",
+    )
+
+    st.caption(f"Earthquakes with valid magnitude values: {len(magnitude_data):,}")
 
 st.divider()
 
