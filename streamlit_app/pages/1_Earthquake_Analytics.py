@@ -6,7 +6,7 @@ from database import execute_query
 
 st.set_page_config(
     page_title="Earthquake Analytics",
-    page_icon="🌎",
+    page_icon="\U0001f30e",
     layout="wide",
 )
 
@@ -28,7 +28,7 @@ def format_metric(value):
     return f"{value:.2f}"
 
 
-st.title("🌎 Earthquake Analytics")
+st.title("\U0001f30e Earthquake Analytics")
 
 st.write(
     "Global earthquake monitoring and analysis using "
@@ -309,6 +309,104 @@ else:
         f"Earthquakes with valid magnitude and depth values: "
         f"{len(magnitude_depth_data):,}"
     )
+
+st.divider()
+
+st.header("Detailed Earthquake Records")
+
+st.write(
+    "Explore individual earthquake records stored in PostgreSQL. "
+    "Select a column heading to sort the records."
+)
+
+record_columns = [
+    "earthquake_id",
+    "event_time",
+    "location",
+    "magnitude",
+    "depth_km",
+    "latitude",
+    "longitude",
+    "tsunami",
+    "significance",
+    "status",
+    "detail_url",
+]
+
+detailed_records = earthquake_data[record_columns].copy()
+
+detailed_records = detailed_records.sort_values(
+    by="event_time",
+    ascending=False,
+    na_position="last",
+)
+
+st.metric(
+    "Total Earthquake Records Available",
+    f"{len(detailed_records):,}",
+)
+
+st.dataframe(
+    detailed_records,
+    width="stretch",
+    height=500,
+    hide_index=True,
+    column_config={
+        "earthquake_id": st.column_config.TextColumn(
+            "Earthquake ID",
+        ),
+        "event_time": st.column_config.DatetimeColumn(
+            "Event Time (UTC)",
+            format="YYYY-MM-DD HH:mm:ss",
+            timezone="UTC",
+        ),
+        "location": st.column_config.TextColumn(
+            "Location",
+            width="large",
+        ),
+        "magnitude": st.column_config.NumberColumn(
+            "Magnitude",
+            format="%.2f",
+        ),
+        "depth_km": st.column_config.NumberColumn(
+            "Depth (km)",
+            format="%.2f",
+        ),
+        "latitude": st.column_config.NumberColumn(
+            "Latitude",
+            format="%.4f",
+        ),
+        "longitude": st.column_config.NumberColumn(
+            "Longitude",
+            format="%.4f",
+        ),
+        "tsunami": st.column_config.NumberColumn(
+            "Tsunami Indicator",
+            format="%d",
+        ),
+        "significance": st.column_config.NumberColumn(
+            "Significance",
+            format="%d",
+        ),
+        "status": st.column_config.TextColumn(
+            "Event Status",
+        ),
+        "detail_url": st.column_config.LinkColumn(
+            "USGS Details",
+            display_text="View Event",
+        ),
+    },
+)
+
+st.caption(
+    f"Displaying {len(detailed_records):,} earthquake records, "
+    "ordered from newest to oldest by default."
+)
+
+st.caption(
+    "The tsunami indicator represents the USGS tsunami flag "
+    "and does not confirm that a tsunami occurred."
+)
 
 st.divider()
 
