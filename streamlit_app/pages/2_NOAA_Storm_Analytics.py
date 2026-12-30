@@ -92,6 +92,64 @@ def get_monthly_storm_activity():
     return execute_query(query)
 
 
+def get_damage_by_event_type():
+    query = """
+        SELECT event_type,
+            SUM(property_damage_usd) AS property_damage,
+            SUM(crop_damage_usd) AS crop_damage,
+            SUM(COALESCE(property_damage_usd, 0)
+                + COALESCE(crop_damage_usd, 0)) AS reported_total_damage
+        FROM public.noaa_storms
+        WHERE event_type IS NOT NULL
+            AND (property_damage_usd IS NOT NULL OR crop_damage_usd IS NOT NULL)
+        GROUP BY event_type
+        ORDER BY reported_total_damage DESC, event_type;
+    """
+    return execute_query(query)
+
+
+def get_damage_by_geographic_area():
+    query = """
+        SELECT state,
+            SUM(property_damage_usd) AS property_damage,
+            SUM(crop_damage_usd) AS crop_damage,
+            SUM(COALESCE(property_damage_usd, 0)
+                + COALESCE(crop_damage_usd, 0)) AS reported_total_damage
+        FROM public.noaa_storms
+        WHERE state IS NOT NULL
+            AND (property_damage_usd IS NOT NULL OR crop_damage_usd IS NOT NULL)
+        GROUP BY state
+        ORDER BY reported_total_damage DESC, state
+        LIMIT 15;
+    """
+    return execute_query(query)
+
+
+def show_damage_ranking(records, damage_column, title, color):
+    ranking = (
+        records.dropna(subset=[damage_column])
+        .sort_values([damage_column, "event_type"], ascending=[False, True])
+        .head(15)
+    )
+    if ranking.empty:
+        st.warning("No reported damage values are available for this category.")
+        return
+
+    chart = px.bar(
+        ranking,
+        x=damage_column,
+        y="event_type",
+        orientation="h",
+        title=title,
+        labels={damage_column: "Reported Damage (USD)", "event_type": "Event Type"},
+        color_discrete_sequence=[color],
+    )
+    chart.update_yaxes(categoryorder="total ascending")
+    chart.update_layout(height=650, xaxis_tickprefix="$")
+    chart.update_traces(hovertemplate="%{y}<br>$%{x:,.2f}<extra></extra>")
+    st.plotly_chart(chart, width="stretch")
+
+
 def format_count(value):
     if pd.isna(value):
         return "N/A"
@@ -130,6 +188,8 @@ try:
     geographic_distribution = get_geographic_distribution()
     daily_activity = get_daily_storm_activity()
     monthly_activity = get_monthly_storm_activity()
+    damage_by_event_type = get_damage_by_event_type()
+    damage_by_area = get_damage_by_geographic_area()
 
 except psycopg.Error:
     st.error("Unable to retrieve NOAA storm data from PostgreSQL.")
@@ -519,6 +579,143 @@ else:
             "Reporting periods may be incomplete, especially the latest month. "
             "Unrepresented months are not assumed to have zero events."
         )
+
+st.divider()
+
+st.header("Economic Damage Analysis")
+
+reported_damage = pd.Series(
+    [statistics["property_damage"], statistics["crop_damage"]],
+    index=["Property Damage", "Crop Damage"],
+)
+total_reported_damage = reported_damage.sum(min_count=1)
+
+st.metric("Total Reported Economic Damage", format_currency(total_reported_damage))
+
+composition = (
+    reported_damage.dropna().rename_axis("damage_type").reset_index(name="damage_usd")
+)
+composition["damage_usd"] = pd.to_numeric(composition["damage_usd"])
+
+if not composition.empty and composition["damage_usd"].sum() > 0:
+    damage_chart = px.pie(
+        composition,
+        names="damage_type",
+        values="damage_usd",
+        hole=0.55,
+        title="Reported Property and Crop Damage Composition",
+        color="damage_type",
+        color_discrete_map={
+            "Property Damage": "#2563EB",
+            "Crop Damage": "#059669",
+        },
+    )
+    damage_chart.update_traces(
+        textinfo="label+percent",
+        hovertemplate="%{label}<br>$%{value:,.2f}<extra></extra>",
+    )
+    st.plotly_chart(damage_chart, width="stretch")
+else:
+    st.info("No positive reported damage total is available for composition.")
+
+st.subheader("Damage Data Completeness")
+column1, column2 = st.columns(2)
+for column, label, missing_key in [
+    (column1, "Property Damage", "missing_property_damage"),
+    (column2, "Crop Damage", "missing_crop_damage"),
+]:
+    missing = statistics[missing_key]
+    available = statistics["total_events"] - missing
+    available_percentage = available / statistics["total_events"] * 100
+    column.metric(f"{label} Available", f"{available_percentage:.2f}%")
+    column.caption(f"{available:,} available records; {missing:,} missing records.")
+
+st.caption(
+    "Reported totals include available estimates only. "
+    "Missing values remain unknown; available values may include reported zeros."
+)
+
+st.subheader("Economic Damage by Storm Event Type")
+
+if damage_by_event_type.empty:
+    st.warning("No reported economic damage by event type is available.")
+else:
+    for damage_column in ["property_damage", "crop_damage", "reported_total_damage"]:
+        damage_by_event_type[damage_column] = pd.to_numeric(
+            damage_by_event_type[damage_column]
+        )
+    highest_damage_event = damage_by_event_type.iloc[0]
+    column1, column2 = st.columns(2)
+    column1.metric("Highest Damage Event Type", highest_damage_event["event_type"])
+    column2.metric(
+        "Combined Reported Damage",
+        format_currency(highest_damage_event["reported_total_damage"]),
+    )
+    show_damage_ranking(
+        damage_by_event_type,
+        "property_damage",
+        "Top 15 Event Types by Reported Property Damage",
+        "#2563EB",
+    )
+    show_damage_ranking(
+        damage_by_event_type,
+        "crop_damage",
+        "Top 15 Event Types by Reported Crop Damage",
+        "#059669",
+    )
+
+st.subheader("Economic Damage by Geographic Area")
+
+if damage_by_area.empty:
+    st.warning("No reported geographic economic damage is available.")
+else:
+    highest_damage_area = damage_by_area.iloc[0]
+    column1, column2 = st.columns(2)
+    column1.metric("Highest Damage Geographic Area", highest_damage_area["state"])
+    column2.metric(
+        "Combined Reported Damage",
+        format_currency(highest_damage_area["reported_total_damage"]),
+    )
+    geographic_damage = damage_by_area.melt(
+        id_vars=["state"],
+        value_vars=["property_damage", "crop_damage"],
+        var_name="damage_type",
+        value_name="damage_usd",
+    ).dropna(subset=["damage_usd"])
+    geographic_damage["damage_usd"] = pd.to_numeric(geographic_damage["damage_usd"])
+    geographic_damage["damage_type"] = geographic_damage["damage_type"].map(
+        {"property_damage": "Property Damage", "crop_damage": "Crop Damage"}
+    )
+    geographic_damage_chart = px.bar(
+        geographic_damage,
+        x="damage_usd",
+        y="state",
+        color="damage_type",
+        orientation="h",
+        barmode="stack",
+        title="Top 15 Geographic Areas by Combined Reported Damage",
+        labels={
+            "state": "Geographic Area",
+            "damage_usd": "Reported Damage (USD)",
+            "damage_type": "Damage Type",
+        },
+        color_discrete_map={
+            "Property Damage": "#2563EB",
+            "Crop Damage": "#059669",
+        },
+    )
+    geographic_damage_chart.update_yaxes(
+        categoryorder="array",
+        categoryarray=damage_by_area["state"].tolist()[::-1],
+    )
+    geographic_damage_chart.update_layout(height=650, xaxis_tickprefix="$")
+    geographic_damage_chart.update_traces(hovertemplate="%{y}<br>$%{x:,.2f}")
+    st.plotly_chart(geographic_damage_chart, width="stretch")
+
+st.caption(
+    "Rankings reflect available reported estimates, not complete economic losses. "
+    "Unknown damage components are omitted from chart bars and reported subtotals."
+)
 
 st.divider()
 
