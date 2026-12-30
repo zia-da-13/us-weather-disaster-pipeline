@@ -1,4 +1,5 @@
 import pandas as pd
+import plotly.express as px
 import psycopg
 import streamlit as st
 from database import execute_query
@@ -30,6 +31,21 @@ def get_storm_statistics():
             MIN(begin_date_time) AS earliest_event,
             MAX(begin_date_time) AS latest_event
         FROM public.noaa_storms;
+    """
+
+    return execute_query(query)
+
+
+def get_event_type_distribution():
+    query = """
+        SELECT
+            event_type,
+            COUNT(*) AS total_events
+        FROM public.noaa_storms
+        WHERE event_type IS NOT NULL
+        GROUP BY event_type
+        ORDER BY total_events DESC, event_type
+        LIMIT 15;
     """
 
     return execute_query(query)
@@ -69,6 +85,7 @@ st.divider()
 
 try:
     storm_statistics = get_storm_statistics()
+    event_type_distribution = get_event_type_distribution()
 
 except psycopg.Error:
     st.error("Unable to retrieve NOAA storm data from PostgreSQL.")
@@ -180,6 +197,94 @@ st.caption(
 )
 
 st.success("NOAA storm data retrieved successfully from PostgreSQL.")
+
+st.divider()
+
+st.header("Storm Event Type Distribution")
+
+st.write(
+    "Explore the 15 most frequently recorded storm event types "
+    "in the NOAA Storm Events Database."
+)
+
+if event_type_distribution.empty:
+    st.warning("No valid storm event classifications are available.")
+
+else:
+    event_type_distribution["percentage"] = (
+        event_type_distribution["total_events"] / statistics["total_events"] * 100
+    )
+
+    event_type_chart = px.bar(
+        event_type_distribution,
+        x="total_events",
+        y="event_type",
+        orientation="h",
+        title="Top 15 NOAA Storm Event Types",
+        text="total_events",
+        hover_data={
+            "total_events": ":,",
+            "percentage": ":.2f",
+        },
+        labels={
+            "event_type": "Storm Event Type",
+            "total_events": "Number of Events",
+            "percentage": "Percentage of All Events (%)",
+        },
+        color_discrete_sequence=["#2563EB"],
+    )
+
+    event_type_chart.update_layout(
+        xaxis_title="Number of Storm Events",
+        yaxis_title="Storm Event Type",
+        height=650,
+        showlegend=False,
+        margin={"r": 70},
+    )
+
+    event_type_chart.update_yaxes(
+        categoryorder="total ascending",
+    )
+
+    event_type_chart.update_traces(
+        texttemplate="%{x:,}",
+        textposition="outside",
+        cliponaxis=False,
+    )
+
+    st.plotly_chart(
+        event_type_chart,
+        width="stretch",
+    )
+
+    most_frequent_event = event_type_distribution.iloc[0]
+
+    column1, column2, column3 = st.columns(3)
+
+    column1.metric(
+        "Most Frequent Event Type",
+        most_frequent_event["event_type"],
+    )
+
+    column2.metric(
+        "Recorded Events",
+        format_count(most_frequent_event["total_events"]),
+    )
+
+    column3.metric(
+        "Percentage of All Events",
+        f"{most_frequent_event['percentage']:.2f}%",
+    )
+
+    displayed_events = event_type_distribution["total_events"].sum()
+
+    displayed_percentage = displayed_events / statistics["total_events"] * 100
+
+    st.caption(
+        f"Displaying {len(event_type_distribution)} event types "
+        f"representing {displayed_events:,} storm events "
+        f"({displayed_percentage:.2f}% of all stored events)."
+    )
 
 st.divider()
 
