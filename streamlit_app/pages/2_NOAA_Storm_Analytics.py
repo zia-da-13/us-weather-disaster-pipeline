@@ -66,6 +66,32 @@ def get_geographic_distribution():
     return execute_query(query)
 
 
+def get_daily_storm_activity():
+    query = """
+        SELECT
+            CAST(begin_date_time AT TIME ZONE 'UTC' AS DATE) AS event_date,
+            COUNT(*) AS total_events
+        FROM public.noaa_storms
+        WHERE begin_date_time IS NOT NULL
+        GROUP BY event_date
+        ORDER BY event_date;
+    """
+
+    return execute_query(query)
+
+
+def get_monthly_storm_activity():
+    query = """
+        SELECT year, month, COUNT(*) AS total_events
+        FROM public.noaa_storms
+        WHERE year IS NOT NULL AND month IS NOT NULL
+        GROUP BY year, month
+        ORDER BY MIN(begin_date_time);
+    """
+
+    return execute_query(query)
+
+
 def format_count(value):
     if pd.isna(value):
         return "N/A"
@@ -102,6 +128,8 @@ try:
     storm_statistics = get_storm_statistics()
     event_type_distribution = get_event_type_distribution()
     geographic_distribution = get_geographic_distribution()
+    daily_activity = get_daily_storm_activity()
+    monthly_activity = get_monthly_storm_activity()
 
 except psycopg.Error:
     st.error("Unable to retrieve NOAA storm data from PostgreSQL.")
@@ -395,6 +423,102 @@ else:
         "Recorded event counts do not necessarily represent "
         "storm severity or overall geographic disaster risk."
     )
+
+st.divider()
+
+st.header("Storm Activity Trends")
+
+st.subheader("Daily Storm Activity (UTC)")
+
+if daily_activity.empty:
+    st.warning("No valid daily storm activity records are available.")
+else:
+    daily_activity["event_date"] = pd.to_datetime(daily_activity["event_date"])
+    peak_day = daily_activity.loc[daily_activity["total_events"].idxmax()]
+
+    daily_chart_data = daily_activity.set_index("event_date").asfreq("D").reset_index()
+
+    daily_chart = px.line(
+        daily_chart_data,
+        x="event_date",
+        y="total_events",
+        title="Daily Recorded Storm Events (UTC)",
+        markers=True,
+        labels={"event_date": "UTC Date", "total_events": "Recorded Events"},
+        color_discrete_sequence=["#7C3AED"],
+    )
+    daily_chart.update_layout(height=450, hovermode="x unified")
+    daily_chart.update_traces(connectgaps=False)
+    st.plotly_chart(daily_chart, width="stretch")
+
+    column1, column2 = st.columns(2)
+    column1.metric(
+        "Peak Activity Day (UTC)", peak_day["event_date"].strftime("%Y-%m-%d")
+    )
+    column2.metric("Events on Peak Day", format_count(peak_day["total_events"]))
+
+    st.caption(
+        "Counts are grouped by event start date in UTC. "
+        "Dates without records are left as gaps, not assumed to be zero. "
+        "Long-duration events may contribute to peaks on their start dates."
+    )
+
+st.divider()
+
+st.subheader("Monthly Storm Activity (NOAA Reporting Months)")
+
+if monthly_activity.empty:
+    st.warning("No valid monthly storm activity records are available.")
+else:
+    monthly_activity["reporting_month"] = pd.to_datetime(
+        monthly_activity["month"] + " " + monthly_activity["year"].astype(str),
+        format="%B %Y",
+        errors="coerce",
+    )
+    monthly_activity = monthly_activity.dropna(subset=["reporting_month"])
+    monthly_activity = monthly_activity.sort_values("reporting_month")
+
+    if monthly_activity.empty:
+        st.warning("No recognizable NOAA reporting months are available.")
+    else:
+        peak_month = monthly_activity.loc[monthly_activity["total_events"].idxmax()]
+        monthly_chart = px.bar(
+            monthly_activity,
+            x="reporting_month",
+            y="total_events",
+            title="Monthly Recorded Storm Events",
+            text="total_events",
+            labels={
+                "reporting_month": "NOAA Reporting Month",
+                "total_events": "Recorded Events",
+            },
+            color_discrete_sequence=["#EA580C"],
+        )
+        monthly_chart.update_layout(height=450, margin={"t": 70})
+        monthly_chart.update_xaxes(dtick="M1", tickformat="%b %Y")
+        monthly_chart.update_traces(
+            texttemplate="%{y:,}",
+            textposition="outside",
+            cliponaxis=False,
+            hovertemplate="%{x|%B %Y}<br>Recorded Events: %{y:,}<extra></extra>",
+        )
+        st.plotly_chart(monthly_chart, width="stretch")
+
+        column1, column2, column3 = st.columns(3)
+        column1.metric(
+            "Peak Reporting Month", peak_month["reporting_month"].strftime("%B %Y")
+        )
+        column2.metric("Events in Peak Month", format_count(peak_month["total_events"]))
+        column3.metric(
+            "Average Events per Represented Month",
+            f"{monthly_activity['total_events'].mean():,.0f}",
+        )
+
+        st.caption(
+            "Monthly counts use NOAA reporting months rather than UTC months. "
+            "Reporting periods may be incomplete, especially the latest month. "
+            "Unrepresented months are not assumed to have zero events."
+        )
 
 st.divider()
 
