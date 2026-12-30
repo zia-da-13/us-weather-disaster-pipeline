@@ -28,6 +28,10 @@ def get_storm_statistics():
                 AS missing_property_damage,
             COUNT(*) - COUNT(crop_damage_usd)
                 AS missing_crop_damage,
+            COUNT(*) - COUNT(injuries_direct) AS missing_direct_injuries,
+            COUNT(*) - COUNT(injuries_indirect) AS missing_indirect_injuries,
+            COUNT(*) - COUNT(deaths_direct) AS missing_direct_deaths,
+            COUNT(*) - COUNT(deaths_indirect) AS missing_indirect_deaths,
             MIN(begin_date_time) AS earliest_event,
             MAX(begin_date_time) AS latest_event
         FROM public.noaa_storms;
@@ -150,6 +154,109 @@ def show_damage_ranking(records, damage_column, title, color):
     st.plotly_chart(chart, width="stretch")
 
 
+def get_human_impact(group_column):
+    if group_column not in ("event_type", "state"):
+        raise ValueError("Unsupported human impact grouping.")
+
+    query = f"""
+        SELECT {group_column},
+            SUM(injuries_direct) AS direct_injuries,
+            SUM(injuries_indirect) AS indirect_injuries,
+            SUM(deaths_direct) AS direct_deaths,
+            SUM(deaths_indirect) AS indirect_deaths,
+            SUM(COALESCE(injuries_direct, 0)
+                + COALESCE(injuries_indirect, 0)) AS total_injuries,
+            SUM(COALESCE(deaths_direct, 0)
+                + COALESCE(deaths_indirect, 0)) AS total_fatalities
+        FROM public.noaa_storms
+        WHERE {group_column} IS NOT NULL
+        GROUP BY {group_column};
+    """
+    return execute_query(query)
+
+
+def show_casualty_composition(direct, indirect, title, colors):
+    composition = pd.DataFrame(
+        {"impact_type": ["Direct", "Indirect"], "reported_count": [direct, indirect]}
+    ).dropna(subset=["reported_count"])
+    if composition.empty or composition["reported_count"].sum() <= 0:
+        st.info("No positive reported counts are available for this chart.")
+        return
+
+    chart = px.pie(
+        composition,
+        names="impact_type",
+        values="reported_count",
+        color="impact_type",
+        color_discrete_map=colors,
+        hole=0.55,
+        title=title,
+    )
+    chart.update_traces(
+        textinfo="label+percent",
+        hovertemplate="%{label}<br>Reported count: %{value:,}<extra></extra>",
+    )
+    st.plotly_chart(chart, width="stretch")
+
+
+def show_casualty_ranking(records, group_column, impact, colors):
+    if impact == "injuries":
+        direct_column = "direct_injuries"
+        indirect_column = "indirect_injuries"
+    else:
+        direct_column = "direct_deaths"
+        indirect_column = "indirect_deaths"
+
+    total_column = f"total_{impact}"
+    group_label = "Event Type" if group_column == "event_type" else "Geographic Area"
+    ranking = (
+        records.loc[records[total_column] > 0]
+        .sort_values([total_column, group_column], ascending=[False, True])
+        .head(15)
+    )
+    if ranking.empty:
+        st.info(f"No positive reported {impact} are available for this ranking.")
+        return
+
+    chart_data = ranking.melt(
+        id_vars=[group_column],
+        value_vars=[direct_column, indirect_column],
+        var_name="impact_type",
+        value_name="reported_count",
+    ).dropna(subset=["reported_count"])
+    chart_data["impact_type"] = chart_data["impact_type"].map(
+        {direct_column: "Direct", indirect_column: "Indirect"}
+    )
+    chart = px.bar(
+        chart_data,
+        x="reported_count",
+        y=group_column,
+        color="impact_type",
+        orientation="h",
+        barmode="stack",
+        title=f"Top 15 {group_label}s by Reported {impact.title()}",
+        labels={
+            group_column: group_label,
+            "reported_count": "Reported Count",
+            "impact_type": "Impact Type",
+        },
+        color_discrete_map=colors,
+    )
+    chart.update_yaxes(
+        categoryorder="array", categoryarray=ranking[group_column].tolist()[::-1]
+    )
+    chart.update_layout(height=650)
+    chart.update_traces(hovertemplate="%{y}<br>Reported count: %{x:,}")
+    st.plotly_chart(chart, width="stretch")
+
+    leading = ranking.iloc[0]
+    column1, column2 = st.columns(2)
+    column1.metric(
+        f"{group_label} with Most Reported {impact.title()}", leading[group_column]
+    )
+    column2.metric(f"Reported {impact.title()}", format_count(leading[total_column]))
+
+
 def format_count(value):
     if pd.isna(value):
         return "N/A"
@@ -190,6 +297,8 @@ try:
     monthly_activity = get_monthly_storm_activity()
     damage_by_event_type = get_damage_by_event_type()
     damage_by_area = get_damage_by_geographic_area()
+    impact_by_event_type = get_human_impact("event_type")
+    impact_by_area = get_human_impact("state")
 
 except psycopg.Error:
     st.error("Unable to retrieve NOAA storm data from PostgreSQL.")
@@ -201,9 +310,9 @@ if statistics["total_events"] == 0:
     st.warning("No NOAA storm event records are available.")
     st.stop()
 
-total_injuries = statistics["direct_injuries"] + statistics["indirect_injuries"]
+total_injuries = statistics[["direct_injuries", "indirect_injuries"]].sum(min_count=1)
 
-total_fatalities = statistics["direct_deaths"] + statistics["indirect_deaths"]
+total_fatalities = statistics[["direct_deaths", "indirect_deaths"]].sum(min_count=1)
 
 st.header("Storm Event Overview")
 
@@ -715,6 +824,64 @@ else:
 st.caption(
     "Rankings reflect available reported estimates, not complete economic losses. "
     "Unknown damage components are omitted from chart bars and reported subtotals."
+)
+
+st.divider()
+
+st.header("Injury and Fatality Analysis")
+
+column1, column2 = st.columns(2)
+column1.metric("Total Reported Injuries", format_count(total_injuries))
+column2.metric("Total Reported Fatalities", format_count(total_fatalities))
+
+injury_colors = {"Direct": "#2563EB", "Indirect": "#EA580C"}
+fatality_colors = {"Direct": "#B91C1C", "Indirect": "#F59E0B"}
+
+column1, column2 = st.columns(2)
+with column1:
+    show_casualty_composition(
+        statistics["direct_injuries"],
+        statistics["indirect_injuries"],
+        "Reported Injury Composition",
+        injury_colors,
+    )
+with column2:
+    show_casualty_composition(
+        statistics["direct_deaths"],
+        statistics["indirect_deaths"],
+        "Reported Fatality Composition",
+        fatality_colors,
+    )
+
+st.subheader("Casualty Data Completeness")
+for column, (label, missing_key) in zip(
+    st.columns(4),
+    [
+        ("Direct Injuries", "missing_direct_injuries"),
+        ("Indirect Injuries", "missing_indirect_injuries"),
+        ("Direct Fatalities", "missing_direct_deaths"),
+        ("Indirect Fatalities", "missing_indirect_deaths"),
+    ],
+    strict=True,
+):
+    missing = statistics[missing_key]
+    available = statistics["total_events"] - missing
+    percentage = available / statistics["total_events"] * 100
+    column.metric(f"{label} Available", f"{percentage:.2f}%")
+    column.caption(f"{missing:,} missing records")
+
+st.subheader("Human Impact by Storm Event Type")
+show_casualty_ranking(impact_by_event_type, "event_type", "injuries", injury_colors)
+show_casualty_ranking(impact_by_event_type, "event_type", "fatalities", fatality_colors)
+
+st.subheader("Human Impact by Geographic Area")
+show_casualty_ranking(impact_by_area, "state", "injuries", injury_colors)
+show_casualty_ranking(impact_by_area, "state", "fatalities", fatality_colors)
+
+st.caption(
+    "Counts reflect available reported impacts, not population-adjusted risk. "
+    "Missing components are unknown and omitted from reported subtotals. "
+    "Rankings exclude unclassified groups and groups without positive totals."
 )
 
 st.divider()
