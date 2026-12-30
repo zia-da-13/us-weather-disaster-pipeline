@@ -51,6 +51,21 @@ def get_event_type_distribution():
     return execute_query(query)
 
 
+def get_geographic_distribution():
+    query = """
+        SELECT
+            state,
+            COUNT(*) AS total_events
+        FROM public.noaa_storms
+        WHERE state IS NOT NULL
+        GROUP BY state
+        ORDER BY total_events DESC, state
+        LIMIT 15;
+    """
+
+    return execute_query(query)
+
+
 def format_count(value):
     if pd.isna(value):
         return "N/A"
@@ -86,6 +101,7 @@ st.divider()
 try:
     storm_statistics = get_storm_statistics()
     event_type_distribution = get_event_type_distribution()
+    geographic_distribution = get_geographic_distribution()
 
 except psycopg.Error:
     st.error("Unable to retrieve NOAA storm data from PostgreSQL.")
@@ -284,6 +300,100 @@ else:
         f"Displaying {len(event_type_distribution)} event types "
         f"representing {displayed_events:,} storm events "
         f"({displayed_percentage:.2f}% of all stored events)."
+    )
+
+st.divider()
+
+st.header("Geographic Distribution of Storm Events")
+
+st.write(
+    "Explore the 15 geographic areas with the highest recorded storm event counts."
+)
+
+if geographic_distribution.empty:
+    st.warning("No valid geographic information is available.")
+
+else:
+    geographic_distribution["percentage"] = (
+        geographic_distribution["total_events"] / statistics["total_events"] * 100
+    )
+
+    geographic_chart = px.bar(
+        geographic_distribution,
+        x="total_events",
+        y="state",
+        orientation="h",
+        title="Top 15 Geographic Areas by Storm Events",
+        text="total_events",
+        hover_data={
+            "total_events": ":,",
+            "percentage": ":.2f",
+        },
+        labels={
+            "state": "Geographic Area",
+            "total_events": "Number of Events",
+            "percentage": "Percentage of All Events (%)",
+        },
+        color_discrete_sequence=["#059669"],
+    )
+
+    geographic_chart.update_layout(
+        xaxis_title="Number of Storm Events",
+        yaxis_title="Geographic Area",
+        height=650,
+        showlegend=False,
+        margin={"r": 70},
+    )
+
+    geographic_chart.update_yaxes(
+        categoryorder="total ascending",
+    )
+
+    geographic_chart.update_traces(
+        texttemplate="%{x:,}",
+        textposition="outside",
+        cliponaxis=False,
+    )
+
+    st.plotly_chart(
+        geographic_chart,
+        width="stretch",
+    )
+
+    highest_geographic_area = geographic_distribution.iloc[0]
+
+    column1, column2, column3 = st.columns(3)
+
+    column1.metric(
+        "Area with Most Recorded Events",
+        highest_geographic_area["state"],
+    )
+
+    column2.metric(
+        "Recorded Events",
+        format_count(highest_geographic_area["total_events"]),
+    )
+
+    column3.metric(
+        "Percentage of All Events",
+        f"{highest_geographic_area['percentage']:.2f}%",
+    )
+
+    displayed_geographic_events = geographic_distribution["total_events"].sum()
+
+    geographic_percentage = (
+        displayed_geographic_events / statistics["total_events"] * 100
+    )
+
+    st.caption(
+        f"Displaying {len(geographic_distribution)} geographic areas "
+        f"representing {displayed_geographic_events:,} storm events "
+        f"({geographic_percentage:.2f}% of all stored events)."
+    )
+
+    st.caption(
+        "Recorded event counts do not necessarily represent "
+        "storm severity or overall geographic disaster risk."
     )
 
 st.divider()
